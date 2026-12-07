@@ -110,7 +110,8 @@ trait HasSubscriptions
     ): AppMarketPlanSubscription {
         $amountLeftArray = $this->getAmountLeft($plan->price, $tax_percentage, $amountLeft, $amountLeftWithoutTax);
 
-        $trial = new Period($plan->trial_interval, $plan->trial_period - 1 , $startDate ?? now());
+        // The trial gets its full period, unlike the invoice period below - see activateFreeTrial().
+        $trial = new Period($plan->trial_interval, $plan->trial_period, $startDate ?? now());
         $period = new Period($plan->invoice_interval, $plan->invoice_period - 1, $trial->getEndDate());
 
         $uuid = Uuid::uuid4()->toString();
@@ -194,7 +195,10 @@ trait HasSubscriptions
      */
     public function activateFreeTrial($purchaseId, $storeUUid, $subscription, AppMarketPlan $plan, Carbon $startDate = null, $status, $isRecurring = false, $remainingDays = 0): AppMarketPlanSubscription
     {
-        $trial = new Period($plan->trial_interval, $plan->trial_period - 1, $startDate ?? now());
+        // Full trial_period, without the `- 1` the invoice periods use to count the start day as
+        // day one: trial_ends_at is a timestamp partners enforce, so that cut every trial a day
+        // short, and a 1-day trial ended the moment it started (ZAMCASE-120).
+        $trial = new Period($plan->trial_interval, $plan->trial_period, $startDate ?? now());
 
         $uuid = Uuid::uuid4()->toString();
 
